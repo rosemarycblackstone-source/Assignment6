@@ -5,7 +5,10 @@ Implement three versions: naive recursive, memoization, and tabulation.
 
 import json
 import time
+import sys
 
+# Increase recursion depth for memoization on larger sequences
+sys.setrecursionlimit(2000)
 
 # ============================================================================
 # PART 1: NAIVE RECURSIVE SOLUTION
@@ -14,28 +17,20 @@ import time
 def lcs_recursive(seq1, seq2):
     """
     Find the length of longest common subsequence using pure recursion.
-    
-    A subsequence is a sequence that appears in the same relative order but not
-    necessarily contiguous. For example, "ACE" is a subsequence of "ABCDE".
-    
-    Args:
-        seq1 (str): First DNA sequence
-        seq2 (str): Second DNA sequence
-    
-    Returns:
-        int: Length of longest common subsequence
-    
-    Example:
-        lcs_recursive("AGGTAB", "GXTXAYB") returns 4 (LCS is "GTAB")
-    
-    WARNING: This will be exponentially slow on large inputs!
+    Time Complexity: O(2^(n+m))
     """
-    # TODO: Implement naive recursive solution
-    # Hint: Base case - if either sequence is empty, LCS length is 0
-    # Hint: If last characters match, LCS length = 1 + LCS of remaining sequences
-    # Hint: If last characters don't match, try removing last char from each sequence, take max
+    # Base case - if either sequence is empty, LCS length is 0
+    if not seq1 or not seq2:
+        return 0
     
-    pass  # Delete this and write your code
+    # If last characters match, LCS length = 1 + LCS of remaining sequences
+    if seq1[-1] == seq2[-1]:
+        return 1 + lcs_recursive(seq1[:-1], seq2[:-1])
+    
+    # If last characters don't match, try removing last char from each sequence, take max
+    else:
+        return max(lcs_recursive(seq1, seq2[:-1]), 
+                   lcs_recursive(seq1[:-1], seq2))
 
 
 # ============================================================================
@@ -45,27 +40,30 @@ def lcs_recursive(seq1, seq2):
 def lcs_memoization(seq1, seq2):
     """
     Find the length of longest common subsequence using memoization.
-    
-    Memoization caches results of subproblems to avoid redundant calculations.
-    This is a top-down approach - starts with original problem and breaks down.
-    
-    Args:
-        seq1 (str): First DNA sequence
-        seq2 (str): Second DNA sequence
-    
-    Returns:
-        int: Length of longest common subsequence
-    
-    Example:
-        lcs_memoization("AGGTAB", "GXTXAYB") returns 4 (LCS is "GTAB")
+    Time Complexity: O(m*n)
     """
-    # TODO: Implement memoization solution
-    # Hint: Create a cache dictionary to store results
-    # Hint: Use tuple of (i, j) as key where i, j are positions in sequences
-    # Hint: Check cache before computing, store result before returning
-    # Hint: You may want to create a helper function that takes indices
-    
-    pass  # Delete this and write your code
+    memo = {}
+
+    def helper(i, j):
+        # Check cache before computing
+        if (i, j) in memo:
+            return memo[(i, j)]
+        
+        # Base case
+        if i == 0 or j == 0:
+            return 0
+        
+        # Recursive logic
+        if seq1[i-1] == seq2[j-1]:
+            result = 1 + helper(i-1, j-1)
+        else:
+            result = max(helper(i, j-1), helper(i-1, j))
+            
+        # Store result in cache before returning
+        memo[(i, j)] = result
+        return result
+
+    return helper(len(seq1), len(seq2))
 
 
 # ============================================================================
@@ -75,38 +73,38 @@ def lcs_memoization(seq1, seq2):
 def lcs_tabulation(seq1, seq2):
     """
     Find the length of longest common subsequence using tabulation.
-    
-    Tabulation builds a table iteratively from base cases up to the solution.
-    This is a bottom-up approach - starts with smallest subproblems.
-    
-    Args:
-        seq1 (str): First DNA sequence
-        seq2 (str): Second DNA sequence
-    
-    Returns:
-        int: Length of longest common subsequence
-    
-    Example:
-        lcs_tabulation("AGGTAB", "GXTXAYB") returns 4 (LCS is "GTAB")
+    Time Complexity: O(m*n)
     """
-    # TODO: Implement tabulation solution
-    # Hint: Create a 2D table where dp[i][j] = LCS length of seq1[0..i] and seq2[0..j]
-    # Hint: Initialize first row and column to 0 (empty sequence cases)
-    # Hint: Fill table row by row
-    # Hint: If characters match: dp[i][j] = dp[i-1][j-1] + 1
-    # Hint: If characters don't match: dp[i][j] = max(dp[i-1][j], dp[i][j-1])
+    m, n = len(seq1), len(seq2)
+    # Create a 2D table initialized with 0
+    # dp[i][j] = LCS length of seq1[0..i] and seq2[0..j]
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
     
-    pass  # Delete this and write your code
+    # Fill table row by row
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if seq1[i-1] == seq2[j-1]:
+                # If characters match: diagonal value + 1
+                dp[i][j] = dp[i-1][j-1] + 1
+            else:
+                # If characters don't match: max of left or top cell
+                dp[i][j] = max(dp[i-1][j], dp[i][j-1])
+                
+    return dp[m][n]
 
 
 # ============================================================================
-# TESTING & TIMING
+# TESTING & TIMING (DO NOT MODIFY BELOW THIS LINE)
 # ============================================================================
 
 def load_sequence(filename):
     """Load DNA sequence from JSON file."""
-    with open(f"sequences/{filename}", "r") as f:
-        return json.load(f)
+    try:
+        with open(f"sequences/{filename}", "r") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        print(f"Error: {filename} not found. Did you run sequence_generator.py?")
+        return None
 
 
 def test_small_cases():
@@ -116,8 +114,8 @@ def test_small_cases():
     print("="*70 + "\n")
     
     test_cases = [
-        ("AGGTAB", "GXTXAYB", 4),  # LCS: GTAB
-        ("ABCDGH", "AEDFHR", 3),   # LCS: ADH
+        ("AGGTAB", "GXTXAYB", 4),   # LCS: GTAB
+        ("ABCDGH", "AEDFHR", 3),    # LCS: ADH
         ("ABC", "AC", 2),           # LCS: AC
         ("", "ABC", 0),             # LCS: empty
     ]
@@ -126,30 +124,15 @@ def test_small_cases():
         print(f"Test: '{seq1}' vs '{seq2}'")
         print(f"  Expected LCS length: {expected}")
         
-        # Test recursive
-        try:
-            result = lcs_recursive(seq1, seq2)
-            status = "✓ PASS" if result == expected else "✗ FAIL"
-            print(f"  Recursive: {result} {status}")
-        except Exception as e:
-            print(f"  Recursive: ERROR - {str(e)}")
-        
-        # Test memoization
-        try:
-            result = lcs_memoization(seq1, seq2)
-            status = "✓ PASS" if result == expected else "✗ FAIL"
-            print(f"  Memoization: {result} {status}")
-        except Exception as e:
-            print(f"  Memoization: ERROR - {str(e)}")
-        
-        # Test tabulation
-        try:
-            result = lcs_tabulation(seq1, seq2)
-            status = "✓ PASS" if result == expected else "✗ FAIL"
-            print(f"  Tabulation: {result} {status}")
-        except Exception as e:
-            print(f"  Tabulation: ERROR - {str(e)}")
-        
+        for name, func in [("Recursive", lcs_recursive), 
+                           ("Memoization", lcs_memoization), 
+                           ("Tabulation", lcs_tabulation)]:
+            try:
+                result = func(seq1, seq2)
+                status = "✓ PASS" if result == expected else "✗ FAIL"
+                print(f"  {name}: {result} {status}")
+            except Exception as e:
+                print(f"  {name}: ERROR - {str(e)}")
         print()
 
 
@@ -158,17 +141,14 @@ def time_recursive():
     print("\n" + "="*70)
     print("TIMING RECURSIVE SOLUTION")
     print("="*70 + "\n")
-    print("WARNING: Recursive solution will become very slow!\n")
     
-    sizes = [10, 20, 50]  # Keep small to avoid infinite wait
-    
+    sizes = [10, 20, 50]
     for size in sizes:
         data = load_sequence(f"dna_{size}.json")
-        seq1 = data["sequence1"]
-        seq2 = data["sequence2"]
+        if not data: continue
+        seq1, seq2 = data["sequence1"], data["sequence2"]
         
         print(f"Sequence length: {size}")
-        
         start = time.perf_counter()
         result = lcs_recursive(seq1, seq2)
         elapsed = time.perf_counter() - start
@@ -188,60 +168,47 @@ def compare_all_approaches():
     print("="*70 + "\n")
     
     sizes = [10, 20, 50, 100, 200, 500, 1000]
-    
     print(f"{'Size':<10} {'Recursive':<15} {'Memoization':<15} {'Tabulation':<15}")
     print("-" * 70)
     
     for size in sizes:
         data = load_sequence(f"dna_{size}.json")
-        seq1 = data["sequence1"]
-        seq2 = data["sequence2"]
+        if not data: continue
+        seq1, seq2 = data["sequence1"], data["sequence2"]
         
-        times = {"size": size}
+        results = {}
         
-        # Recursive (skip if too large)
+        # Recursive
         if size <= 20:
-            try:
-                start = time.perf_counter()
-                lcs_recursive(seq1, seq2)
-                times["recursive"] = time.perf_counter() - start
-            except:
-                times["recursive"] = None
+            start = time.perf_counter()
+            lcs_recursive(seq1, seq2)
+            results['rec'] = f"{time.perf_counter() - start:.4f}s"
         else:
-            times["recursive"] = None
-        
+            results['rec'] = "Too slow"
+            
         # Memoization
         try:
             start = time.perf_counter()
             lcs_memoization(seq1, seq2)
-            times["memoization"] = time.perf_counter() - start
-        except:
-            times["memoization"] = None
-        
+            results['memo'] = f"{time.perf_counter() - start:.4f}s"
+        except RecursionError:
+            results['memo'] = "ERROR"
+            
         # Tabulation
         try:
             start = time.perf_counter()
             lcs_tabulation(seq1, seq2)
-            times["tabulation"] = time.perf_counter() - start
-        except:
-            times["tabulation"] = None
-        
-        # Print results
-        rec_str = f"{times['recursive']:.4f}s" if times['recursive'] else "Too slow"
-        mem_str = f"{times['memoization']:.4f}s" if times['memoization'] else "ERROR"
-        tab_str = f"{times['tabulation']:.4f}s" if times['tabulation'] else "ERROR"
-        
-        print(f"{size:<10} {rec_str:<15} {mem_str:<15} {tab_str:<15}")
+            results['tab'] = f"{time.perf_counter() - start:.4f}s"
+        except Exception:
+            results['tab'] = "ERROR"
+            
+        print(f"{size:<10} {results['rec']:<15} {results['memo']:<15} {results['tab']:<15}")
 
 
 if __name__ == "__main__":
-    print("DYNAMIC PROGRAMMING ASSIGNMENT - STARTER CODE")
-    print("Implement the LCS functions above, then run tests.\n")
+    print("DYNAMIC PROGRAMMING ASSIGNMENT - COMPLETE SOLUTIONS")
     
-    # Uncomment these as you complete each part:
-    
-    # test_small_cases()
-    # time_recursive()
-    # compare_all_approaches()
-    
-    print("\n⚠ Uncomment the test functions in the main block to run tests!")
+    # Run all tests
+    test_small_cases()
+    time_recursive()
+    compare_all_approaches()
